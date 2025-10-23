@@ -6,6 +6,7 @@ import LedManager from './managers/LedManager';
 import JoystickManager from './managers/JoystickManager';
 import ButtonManager from './managers/ButtonManager';
 import PlayerManager from './managers/PlayerManager';
+import AlternativeAnalogManager from './managers/AlternativeAnalogManager';
 
 // Modules
 import Leaderboard from './modules/Leaderboard';
@@ -28,6 +29,7 @@ class Axis extends EventDispatcher {
 
         this._ledManager = this._createLedManager();
         this._joystickManager = this._createJoystickManager();
+        this._alternativeAnalogManager = this._createAlternativeAnalogManager();
         this._buttonManager = this._createButtonManager();
         this._playerManager = this._createPlayerManager();
 
@@ -58,6 +60,10 @@ class Axis extends EventDispatcher {
 
     get joystick2() {
         return this._joystickManager.joystick2;
+    }
+
+    get alternativeAnalogManager() {
+        return this._alternativeAnalogManager;
     }
 
     get buttonManager() {
@@ -126,6 +132,7 @@ class Axis extends EventDispatcher {
      */
     _exposeMethods() {
         window.__axis__ = {};
+        window.__axis__.instance = this;
         window.__axis__.set_ipc_renderer = this._setIpcRenderer;
     }
 
@@ -135,6 +142,7 @@ class Axis extends EventDispatcher {
         this._ipcRenderer = ipcRenderer;
         this._buttonManager.ipcRenderer = this._ipcRenderer;
         this._joystickManager.ipcRenderer = this._ipcRenderer;
+        this._alternativeAnalogManager.ipcRenderer = this._ipcRenderer;
         this._ledManager.ipcRenderer = this._ipcRenderer;
         if (this._leaderboard) this._leaderboard.ipcRenderer = this._ipcRenderer;
 
@@ -151,6 +159,11 @@ class Axis extends EventDispatcher {
         return joystickManager;
     }
 
+    _createAlternativeAnalogManager() {
+        const alternativeAnalogManager = new AlternativeAnalogManager();
+        return alternativeAnalogManager;
+    }
+
     _createButtonManager() {
         const buttonManager = new ButtonManager({
             ledManager: this.ledManager,
@@ -162,6 +175,7 @@ class Axis extends EventDispatcher {
         const playerManager = new PlayerManager({
             joystickManager: this._joystickManager,
             buttonManager: this._buttonManager,
+            alternativeAnalogManager: this._alternativeAnalogManager,
         });
         return playerManager;
     }

@@ -151,11 +151,14 @@ function player2keyupHandler(e) {
 }
 
 function player1joystickMoveHandler(e) {
-    const speed = 10;
-    position1.target.x += e.position.x * speed;
-    position1.target.y += -e.position.y * speed;
-    position1.current.x += e.position.x * speed;
-    position1.current.y += -e.position.y * speed;
+    // const speed = 10;
+    // position1.target.x += e.position.x * speed;
+    // position1.target.y += -e.position.y * speed;
+    // position1.current.x += e.position.x * speed;
+    // position1.current.y += -e.position.y * speed;
+
+    center.style.transform = `translate(${e.position.x * 250}px, ${-e.position.y * 250}px)`;
+    magnitude.style.transform = `scale(${e.position.magnitude})`;
 }
 
 function player2joystickMoveHandler(e) {
