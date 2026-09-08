@@ -16,13 +16,6 @@ export default function normalizeJoystickSignal(position, deadzone) {
     let x = map(position.x, MIN_INPUT_SIGNAL_X, MAX_INPUT_SIGNAL_X, -1, 1) * DIRECTION_X;
     let y = map(position.y, MIN_INPUT_SIGNAL_Y, MAX_INPUT_SIGNAL_Y, -1, 1) * DIRECTION_Y;
 
-    console.log({
-        minX: MIN_INPUT_SIGNAL_X,
-        maxX: MAX_INPUT_SIGNAL_X,
-        minY: MIN_INPUT_SIGNAL_Y,
-        maxY: MAX_INPUT_SIGNAL_Y,
-    });
-
     // Angle
     const angle = Math.atan2(y, x);
 
