@@ -1,28 +1,50 @@
 # 📦️ Axis API
 
-**An API to help creators building their game for our Axis machine.**
+**An API to help creators build their game for our Axis machine.**
 
-This API will allow you to use our **custom controllers** with a very few lines of code, and emulate them easily with your keyboard and a gamepad.
-
-You will also be able to play around with the all the **LEDS** that are inside the machine.
+This API lets you use our **custom controllers** with just a few lines of code, and emulate them easily with your keyboard and a gamepad.
 
 If you want to create a **multiplayer game**, Axis API already has some features ready to go for you.
 
-To increase competitivity in your game, you can also use our **leaderboard** system.
+To increase competitiveness in your game, you can also use our **leaderboard** system and the built-in **virtual keyboard** to let players type their name.
+
+The API also exposes the **LEDs** inside the machine (see [Handling LEDs](#handling-leds) for their current status).
 
 **It's all quite simple to use and very flexible.**
 
+## Table of contents
+
+- [Axis Machine](#axis-machine)
+- [Installation](#installation)
+- [Usage](#usage)
+  - [Importing Axis API](#importing-axis-api)
+  - [Emulating inputs on your computer](#emulating-inputs-on-your-computer)
+  - [Button events](#button-events)
+  - [Handling joysticks](#handling-joysticks)
+  - [Handling players](#handling-players)
+  - [Handling leaderboard](#handling-leaderboard)
+  - [Virtual Keyboard](#virtual-keyboard)
+  - [Handling exit](#handling-exit)
+  - [Handling sleep and awake](#handling-sleep-and-awake)
+  - [Mouse interaction](#mouse-interaction)
+  - [Handling LEDs](#handling-leds)
+- [API References](#api-references)
+- [Development](#development)
+- [Authors](#authors)
+
 ## Axis Machine
 
-In order to use our API better, you need to have a good overview of what the Axis machine looks like and how it works :
+In order to use our API better, you need to have a good overview of what the Axis machine looks like and how it works:
 
 ### Axis Controllers
 
-All the controllers are ordered in **2 groups**, each group has **1 Joystick** and **5 buttons**.
+All the controllers are ordered in **2 groups**, each group has **1 joystick** and **5 buttons**.
 
-A button is identified by its **key** (A, X, I, S, W) and its group **id** (1 or 2).
+A button is identified by its **key** (`a`, `x`, `i`, `s`, `w`) and its group **id** (`1` or `2`).
 
-A Joystick is identified by its group **id** (1 or 2).
+A joystick is identified by its group **id** (`1` or `2`).
+
+The machine also has a single **Home** button, used to leave the current game (see [Handling exit](#handling-exit)).
 
 ![Figure 1: Controllers](https://github.com/gobelins-axis/axis-api/blob/main/src/images/controllers-figure-transparent.png?raw=true)
 
@@ -30,7 +52,12 @@ A Joystick is identified by its group **id** (1 or 2).
 
 ### Axis Joysticks
 
-A joystick gives an analog signal between -1 and 1 on the x and y axis.
+A joystick gives an analog signal between `-1` and `1` on the x and y axes:
+
+- `x`: `-1` is fully left, `1` is fully right.
+- `y`: `-1` is fully down, `1` is fully up.
+
+The signal is already cleaned up for you: a **deadzone** of `0.2` around the center returns `{ x: 0, y: 0 }`, and diagonals are clamped so the distance from the center never exceeds `1`.
 
 ![Figure 2: Joystick](https://github.com/gobelins-axis/axis-api/blob/main/src/images/joystick-figure-transparent.png?raw=true)
 
@@ -46,47 +73,53 @@ npm i github:gobelins-axis/axis-api
 
 ### Importing Axis API
 
-The Axis object is a singleton that contains every method and properties you need to build your game. You should take a look at the [API References](#api-references) for more details.
+The Axis object is a singleton that contains every method and property you need to build your game. You should take a look at the [API References](#api-references) for more details.
 
 ```js
 import Axis from "axis-api";
 ```
 
+On the Axis machine, the launcher connects the singleton to the hardware automatically. On your computer, nothing is connected: you emulate the inputs as described below. **Your game code stays exactly the same in both cases.**
+
 ### Emulating inputs on your computer
 
-This first thing you will need to do when starting the development of your game is emulate properly the Axis machine inputs.
+The first thing you will need to do when starting the development of your game is to properly emulate the Axis machine inputs.
 
 #### Emulate button inputs
 
-You can emulate button inputs easily by mapping your keyboard keys to all the buttons available on the Axis machine, using the **registerKeys** method :
+You can emulate button inputs easily by mapping your keyboard keys to all the buttons available on the Axis machine, using the **registerKeys** method:
 
 ```js
-// Map Keyboard Keys to Axis Machine Buttons from group 1
+// Map keyboard keys to Axis machine buttons from group 1
 Axis.registerKeys("q", "a", 1); // keyboard key "q" to button "a" from group 1
 Axis.registerKeys("d", "x", 1); // keyboard key "d" to button "x" from group 1
 Axis.registerKeys("z", "i", 1); // keyboard key "z" to button "i" from group 1
 Axis.registerKeys("s", "s", 1); // keyboard key "s" to button "s" from group 1
 Axis.registerKeys(" ", "w", 1); // keyboard key Space to button "w" from group 1
 
-// Map Keyboard Keys to Axis Machine Buttons from group 2
+// Map keyboard keys to Axis machine buttons from group 2
 Axis.registerKeys("ArrowLeft", "a", 2); // keyboard key "ArrowLeft" to button "a" from group 2
 Axis.registerKeys("ArrowRight", "x", 2); // keyboard key "ArrowRight" to button "x" from group 2
 Axis.registerKeys("ArrowUp", "i", 2); // keyboard key "ArrowUp" to button "i" from group 2
 Axis.registerKeys("ArrowDown", "s", 2); // keyboard key "ArrowDown" to button "s" from group 2
 Axis.registerKeys("Enter", "w", 2); // keyboard key "Enter" to button "w" from group 2
 
-// Node: It's also possible to map multiple keyboard keys for a single machine button like so :
-// Axis.registerKeys(['q', 'ArrowLeft'], 'd', 1);
+// Note: it's also possible to map multiple keyboard keys to a single machine button:
+// Axis.registerKeys(["q", "ArrowLeft"], "a", 1);
 ```
+
+Keyboard keys are matched against the `key` property of the browser's `KeyboardEvent` (`"q"`, `" "`, `"ArrowLeft"`, `"Enter"`...), so the match is case sensitive.
+
+The machine's **Home** button is emulated with the `Escape` key (see [Handling exit](#handling-exit)).
 
 #### Emulate joystick inputs
 
-Of course for joystick events, it's a little bit less convenient. You will need to use a Gamepad with analog joysticks connected with USB or bluetooth.
+Of course, for joystick events it's a little less convenient. You will need a gamepad with analog joysticks connected through USB or Bluetooth.
 
-Once you've found one you will need to create a joystick emulator instance and update it every frame to keep track of the gamepad inputs :
+Once you have one, create a gamepad emulator instance and update it every frame to keep track of the gamepad inputs:
 
 ```js
-const gamepadEmulator = Axis.createGamepadEmulator(0); // 0 is gamepad index, often represents the first gamepad connected to your computer
+const gamepadEmulator = Axis.createGamepadEmulator(0); // 0 is the gamepad index, usually the first gamepad connected to your computer
 
 function update() {
     gamepadEmulator.update();
@@ -97,14 +130,14 @@ function update() {
 update();
 ```
 
-Then, just assign thie emulator to the joystick you want to emulate
+Then, assign this emulator to the joystick you want to emulate:
 
 ```js
-Axis.joystick1.setGamepadEmulatorJoystick(gamepadEmulator, 0); // 0 is the joystick index of the gamepad, often the one on the left side
-Axis.joystick2.setGamepadEmulatorJoystick(gamepadEmulator, 1); // 1 is the joystick index of the gamepad, often the one on the right side
+Axis.joystick1.setGamepadEmulatorJoystick(gamepadEmulator, 0); // 0 is the joystick index of the gamepad, usually the one on the left side
+Axis.joystick2.setGamepadEmulatorJoystick(gamepadEmulator, 1); // 1 is the joystick index of the gamepad, usually the one on the right side
 ```
 
-You can also connect two gamepads to make it more convenient if you're creating a multiplayer game.
+You can also connect two gamepads to make it more convenient if you're creating a multiplayer game:
 
 ```js
 const gamepadEmulator1 = Axis.createGamepadEmulator(0);
@@ -123,20 +156,31 @@ function update() {
 update();
 ```
 
-Since we're now using gamepads, why not use gamepad buttons too... Let's do it :
+Since we're now using gamepads, why not use gamepad buttons too? Let's do it:
 
 ```js
 const gamepadEmulator = Axis.createGamepadEmulator(0);
 
-Axis.registerGamepadEmulatorKeys(gamepadEmulator, 0, "a", 1); // Gamepad button index 0 (PS4 X) to button "a" from group 1
-Axis.registerGamepadEmulatorKeys(gamepadEmulator, 1, "x", 1); // Gamepad button index 1 (PS4 Square) to button "x" from group 1
-Axis.registerGamepadEmulatorKeys(gamepadEmulator, 2, "i", 1); // Gamepad button index 2 (PS4 Circle) to button "i" from group 1
-Axis.registerGamepadEmulatorKeys(gamepadEmulator, 3, "s", 1); // Gamepad button index 3 (PS4 Triangle) to button "s" from group 1
+Axis.registerGamepadEmulatorKeys(gamepadEmulator, 0, "a", 1); // Gamepad button index 0 (PS4 Cross, Xbox A) to button "a" from group 1
+Axis.registerGamepadEmulatorKeys(gamepadEmulator, 1, "x", 1); // Gamepad button index 1 (PS4 Circle, Xbox B) to button "x" from group 1
+Axis.registerGamepadEmulatorKeys(gamepadEmulator, 2, "i", 1); // Gamepad button index 2 (PS4 Square, Xbox X) to button "i" from group 1
+Axis.registerGamepadEmulatorKeys(gamepadEmulator, 3, "s", 1); // Gamepad button index 3 (PS4 Triangle, Xbox Y) to button "s" from group 1
+
+// Like registerKeys, you can pass an array of gamepad button indexes:
+// Axis.registerGamepadEmulatorKeys(gamepadEmulator, [0, 1], "a", 1);
 ```
+
+Button indexes follow the [W3C standard gamepad layout](https://w3c.github.io/gamepad/#dfn-standard-gamepad). The exact mapping can vary by controller and browser, so log the index if a button doesn't respond as expected.
+
+A few things to keep in mind:
+
+- A joystick or button accepts **one** gamepad emulator. Calling `setGamepadEmulatorJoystick` or `registerGamepadEmulatorKeys` again on the same joystick or button does nothing.
+- The emulator only starts listening once the browser fires `gamepadconnected`, which usually requires you to press a button on the gamepad first. `gamepadEmulator.isConnected()` tells you if the gamepad is currently available.
+- Emulators are harmless on the machine: `update()` does nothing when no gamepad is found.
 
 ### Button events
 
-Once your properly emulated the keyboard keys with your keyboard or gamepad, you can use our button event system directly on the Axis singleton. The event payload will give you back the button key and id.
+Once the machine buttons are properly emulated with your keyboard or gamepad, you can use our button event system directly on the Axis singleton. The event payload gives you back the button key and id:
 
 ```js
 // Setup event listeners directly on the Axis singleton
@@ -148,20 +192,25 @@ const position = { x: 0, y: 0 };
 function keydownHandler(e) {
     const speed = 50;
 
-    // Get the current button key pressed in the event payload object
+    // Get the pressed button key in the event payload object
     if (e.key === "a") {
         const direction = -1;
         position.x += speed * direction;
     }
 
-    if (e.key === "b") {
+    if (e.key === "x") {
         const direction = 1;
         position.x += speed * direction;
+    }
+
+    // Use e.id to know which group the button belongs to
+    if (e.key === "w" && e.id === 2) {
+        // Player 2 pressed "w"
     }
 }
 
 function keyupHandler(e) {
-    // Do stuffs...
+    // Do stuff...
 }
 
 // If needed, you can of course remove the event listeners
@@ -171,31 +220,47 @@ function destroy() {
 }
 ```
 
-You can also listen to button events on the button instance itself, there are two ways of accessing a button instance :
+The `keydown` and `keyup` payload contains:
 
--   Using the **buttonManager** :
+| Property              | Type                       | Description                                              |
+| --------------------- | -------------------------- | -------------------------------------------------------- |
+| `key`                 | <code>String</code>        | The machine button key (`"a"`, `"x"`, `"i"`, `"s"`, `"w"`) |
+| `id`                  | <code>Int</code>           | The machine button group id (`1` or `2`)                 |
+| `keyboardKeys`        | <code>Array(String)</code> | The keyboard keys registered on this button              |
+| `gamepadEmulatorKeys` | <code>Array(Int)</code>    | The gamepad button indexes registered on this button (`keydown` only) |
+| `instance`            | <code>Button</code>        | The Button instance itself                               |
+
+You can also listen to button events on the button instance itself. There are two ways of accessing a button instance:
+
+-   Using the **buttonManager**:
 
 ```js
-const buttonA1 = Axis.buttonManager.getButton('a', 1);
+const buttonA1 = Axis.buttonManager.getButton("a", 1);
 
-buttonA1.addEventListener('keydown', () {
-    // Do stuffs...
+buttonA1.addEventListener("keydown", () => {
+    // Do stuff...
 });
 ```
 
--   Using the **registerKeys** method that returns the instance :
+-   Using the **registerKeys** method, which returns the instance:
 
 ```js
 const buttonA1 = Axis.registerKeys("q", "a", 1);
 
-buttonA1.addEventListener('keydown', () {
-    // Do stuffs...
+buttonA1.addEventListener("keydown", () => {
+    // Do stuff...
 });
 ```
 
-#### Buttons Lights
+You can also grab all the buttons of a group at once:
 
-Each button has a RGB LED inside of it, you can easily set its color with our API :
+```js
+const buttonsGroup1 = Axis.buttonManager.getButtonsById(1); // [a, x, i, s, w] from group 1
+```
+
+#### Button lights
+
+Each button has an RGB LED inside of it. You can set its color with our API:
 
 ```js
 const buttonA1 = Axis.buttonManager.getButton("a", 1);
@@ -206,13 +271,15 @@ buttonA1.setLedColor("red");
 // buttonA1.setLedColor("#FF0000");
 ```
 
-This is quite useful if you want to let your user know which button he needs to use. Or if you are creating a multiplayer game, you can split the buttons between players with different colors!
+This is quite useful if you want to let your users know which button they need to use. Or if you are creating a multiplayer game, you can split the buttons between players with different colors!
+
+Any color format understood by the [color](https://www.npmjs.com/package/color) package is accepted. On your computer this call does nothing. See [Handling LEDs](#handling-leds) for the current status of the LEDs on the machine.
 
 ### Handling joysticks
 
 #### Joystick event system
 
-Just like the buttons, you can listen to joystick events directly on the Axis singleton. The event payload will give you back the joystick id :
+Just like the buttons, you can listen to joystick events directly on the Axis singleton. The event payload gives you back the joystick id:
 
 ```js
 Axis.addEventListener("joystick:move", joystickMoveHandler);
@@ -236,7 +303,7 @@ function joystickMoveHandler(e) {
 }
 ```
 
-Again, just like the buttons, you can also listen to events on the joystick instance itself. Joystick instances are available on the Axis singleton.
+Again, just like the buttons, you can also listen to events on the joystick instance itself. Joystick instances are available on the Axis singleton:
 
 ```js
 // Joystick move event on the joystick instance
@@ -246,47 +313,68 @@ Axis.joystick2.addEventListener("joystick:move", joystick2MoveHandler);
 const position1 = { x: 0, y: 0 };
 const position2 = { x: 0, y: 0 };
 
-function joystick1MoveHandler() {
+function joystick1MoveHandler(e) {
     const speed = 50;
     position1.x += speed * e.position.x;
     position1.y += speed * e.position.y;
 }
 
-function joystick2MoveHandler() {
+function joystick2MoveHandler(e) {
     const speed = 50;
     position2.x += speed * e.position.x;
     position2.y += speed * e.position.y;
 }
 ```
 
+If you'd rather poll than listen, the last known position is always available on the instance:
+
+```js
+function update() {
+    const { x, y } = Axis.joystick1.position;
+    // ...
+    requestAnimationFrame(update);
+}
+```
+
 #### Joystick event types
 
-The joystick instances are dispatching two different event types :
+The joystick instances dispatch two different event types:
 
-_"joystick:move" :_
+_"joystick:move":_
 
-It fires every frame and gives a position x,y between -1 and 1.
+Fires every time a new joystick position is received (every frame with a gamepad emulator, every hardware update on the machine), even when the joystick is at rest. The payload is `{ id, position: { x, y } }` with `x` and `y` between `-1` and `1`.
 
-_"joystick:quickmove" :_
+_"joystick:quickmove":_
 
-It fires when the x or y value reaches the minimum or maximum value. Giving back one single direction string ("left", "right", "up", "down").
-This is typically useful when you want to achieve UI Navigation with the joystick.
+Fires when the joystick is pushed close to its limit (`0.9` or more) in one direction, and then **repeats while it is held**, like a key repeat on a keyboard: slowly at first, then faster. The payload is `{ id, direction }` where `direction` is one of `"left"`, `"right"`, `"up"`, `"down"`.
+
+This is typically useful when you want to achieve UI navigation with the joystick.
 
 ```js
 Axis.joystick1.addEventListener("joystick:quickmove", joystickQuickmoveHandler);
 
 function joystickQuickmoveHandler(e) {
-    const speed = 50;
-    if (e.direction === "left") position.x += speed * -1;
-    if (e.direction === "right") position.x += speed;
-    if (e.direction === "up") position.y += speed * -1;
-    if (e.direction === "down") position.y += speed;
+    if (e.direction === "left") selectPreviousColumn();
+    if (e.direction === "right") selectNextColumn();
+    if (e.direction === "up") selectPreviousRow();
+    if (e.direction === "down") selectNextRow();
 }
+```
+
+#### Tuning a joystick
+
+A few parameters can be adjusted per joystick if the defaults don't fit your game:
+
+```js
+Axis.joystick1.deadzone = 0.3; // Default 0.2. Radius around the center that returns { x: 0, y: 0 }
+Axis.joystick1.threshold = 0.2; // Default 0.1. "joystick:quickmove" triggers past 1 - threshold
+Axis.joystick1.inputIntervalMax = 0.3; // Default 0.2. Seconds between the first "quickmove" repeats
+Axis.joystick1.inputIntervalMin = 0.05; // Default 0.1. Seconds between repeats once the joystick has been held for a while
 ```
 
 ### Handling players
 
-If your building a multiplayer game, you might want to create player instances and assign them a set of joysticks and buttons, you can do that through the Axis singleton.
+If you're building a multiplayer game, you might want to create player instances and assign them a set of joysticks and buttons. You can do that through the Axis singleton:
 
 ```js
 const player1 = Axis.createPlayer({
@@ -300,17 +388,18 @@ const player1 = Axis.createPlayer({
 const player2 = Axis.createPlayer({
     id: 2,
     joysticks: Axis.joystick2,
-    buttons: Axis.buttonManager.getButtonsById(2), // Give player 1 all buttons from group 2
+    buttons: Axis.buttonManager.getButtonsById(2), // Give player 2 all buttons from group 2
 });
 ```
 
-Now you can use the player instances to listen to the buttons and joystick inputs :
+Now you can use the player instances to listen to the buttons and joystick inputs. The payloads are the same as on the Axis singleton:
 
 ```js
-// Use buttons from player 1
+// Joysticks
 player1.addEventListener("joystick:move", player1JoystickMoveHandler);
 player2.addEventListener("joystick:move", player2JoystickMoveHandler);
 
+// Buttons
 player1.addEventListener("keydown", player1KeydownHandler);
 player2.addEventListener("keydown", player2KeydownHandler);
 
@@ -328,19 +417,32 @@ function player2JoystickMoveHandler(e) {
 }
 
 function player1KeydownHandler(e) {
-    // Player 1 Shooting
+    // Player 1 shooting
 }
 
 function player2KeydownHandler(e) {
-    // Player 2 Shooting
+    // Player 2 shooting
 }
+```
+
+A player's controls can be swapped at any time by reassigning its buttons and joysticks, which is handy when players choose their side:
+
+```js
+player1.buttons = Axis.buttonManager.getButtonsById(2);
+player2.buttons = Axis.buttonManager.getButtonsById(1);
+```
+
+When a player leaves, destroy it so it stops listening to its inputs:
+
+```js
+Axis.playerManager.destroyPlayer(player2);
 ```
 
 ### Handling leaderboard
 
-To increase competitivity you can create a leaderboard where your users will be able to save their best scores.
+To increase competitiveness, you can create a leaderboard where your users will be able to save their best scores.
 
-You can create the leaderboard instance like so :
+You can create the leaderboard instance like so:
 
 ```js
 const leaderboard = Axis.createLeaderboard({
@@ -348,15 +450,17 @@ const leaderboard = Axis.createLeaderboard({
 });
 ```
 
-Here make sure to use exactly the same id that the one you received when uploading your game to the Axis Machine, otherwise it won't work.
-If you haven't uploaded your game yet and want to try out the leaderboard, just use a random string, scores will be stored locally
-and you'll be able to use the leaderboard API just like it was in the machine.
+Make sure to use exactly the same id as the one you received when uploading your game to the Axis machine, otherwise it won't work.
+If you haven't uploaded your game yet and want to try out the leaderboard, just use any string: scores will be stored locally
+and you'll be able to use the leaderboard API just like on the machine.
 
-Then you can post scores and fetch all the existing scores, they will be automatically ordered using the value key in descending order.
+Only one leaderboard exists per game: the first `createLeaderboard` call creates it, later calls return the same instance, which is also available as `Axis.leaderboard`.
+
+Then you can post scores and fetch all the existing scores. They are automatically ordered by the `value` key in descending order:
 
 ```js
 // Post a score
-// Every score data should at least have username and value keys
+// Every score object must at least have username and value keys
 leaderboard
     .postScore({
         username: "sergiuonthetrack",
@@ -364,51 +468,64 @@ leaderboard
     })
     .then(() => {
         // Get all scores
-        leaderboard.getScores().then((response) => {
-            console.log(response);
+        leaderboard.getScores().then((scores) => {
+            console.log(scores);
         });
     });
 ```
 
-If you need to show a string instead of a numerical value in the leaderboard, you can use a the key `valueString`. 
+Each score in the returned array looks like `{ username, value, createdAt }` plus any extra key you posted. `value` is rounded to 2 decimals and `createdAt` is added automatically.
+
+If you need to show a string instead of a numerical value in the leaderboard, you can use the `valueString` key:
 
 ```js
 // Post a score
-// Every score data should at least have username and value keys, valueString is an optional key
+// Every score object must at least have username and value keys, valueString is optional
 leaderboard
     .postScore({
         username: "sergiuonthetrack",
         value: 100,
-        valueString: '100s', // specify that the score is in seconds
+        valueString: "100s", // specify that the score is in seconds
     })
     .then(() => {
         // Get all scores
-        leaderboard.getScores().then((response) => {
-            console.log(response);
+        leaderboard.getScores().then((scores) => {
+            console.log(scores);
         });
     });
 ```
+
+`postScore` rejects its promise if the score is invalid (missing `username`, or `value` is not a number) or if the machine fails to save it, so remember to handle errors.
 
 **NB**
-It's important to note that you will not be able to push any data to the database when running the game on your own machine, only the axis machine has the rights to push scores data. But on your machine we simply use localStorage api to store scores. You don't have to do anything different.
+You will not be able to push any data to the database when running the game on your own computer: only the Axis machine has the rights to push score data. On your computer we simply use the `localStorage` API to store scores under your leaderboard id. You don't have to do anything different.
 
 ### Virtual Keyboard
 
-So you can now store your users scores but how will they type their usernames?
+So you can now store your users' scores, but how will they type their usernames?
 
-You can use our virtual keyboard :
+You can use our virtual keyboard. It is rendered as an overlay on top of your game and driven by the machine's controls:
+
+- **Joystick 1** (or the arrow keys on your computer) moves between keys.
+- **Button A** of group 1 (or `Enter` on your computer) presses the highlighted key.
+- **Button X** of group 1 deletes the last character, **button I** inserts a space, **button S** validates.
 
 ```js
 const input = document.querySelector("input");
 
 Axis.virtualKeyboard.open();
 
+// Fires every time the typed text changes, with the current text
 Axis.virtualKeyboard.addEventListener("input", (username) => {
     input.value = username;
 });
 
-Axis.virtualKeyboard.addEventListener("validate", (username) => {
-    virtualKeyboard.close();
+// Fires when the user validates
+Axis.virtualKeyboard.addEventListener("validate", () => {
+    const username = Axis.virtualKeyboard.getInput();
+
+    Axis.virtualKeyboard.close();
+
     leaderboard.postScore({
         username,
         value: 100098796,
@@ -416,13 +533,24 @@ Axis.virtualKeyboard.addEventListener("validate", (username) => {
 });
 ```
 
+`open()` clears any previously typed text. While the keyboard is open, your game still receives button and joystick events, so pause your inputs handling if needed (`Axis.virtualKeyboard.isOpen`).
+
 ### Handling exit
 
-At anytime, the player can leave the game with the machine home button, when this button is pressed the player will be asked to confirm or cancel, you can handle these situations with the following events :
+At any time, the player can leave the game with the machine's **Home** button. When this button is pressed, an overlay asks the player to confirm or cancel:
+
+- **Button A** (either group) or pressing **Home** again confirms and leaves the game.
+- **Button X** (either group) cancels and goes back to the game.
+
+On your computer, the `Escape` key plays the role of the Home button.
+
+You can handle these situations with the following events:
 
 ```js
 // Exit game events
-Axis.addEventListener("exit:attempted", exitAttemptHandler);
+Axis.addEventListener("exit:attempted", exitAttemptedHandler);
+Axis.addEventListener("exit:canceled", exitCanceledHandler);
+Axis.addEventListener("exit:completed", exitCompletedHandler);
 
 function exitAttemptedHandler() {
     pause();
@@ -437,31 +565,74 @@ function exitCompletedHandler() {
 }
 ```
 
-### Handling LEDS
+The overlay itself is provided by the API, you don't have to build it. After `exit:completed`, the launcher closes your game and goes back to the menu.
 
-The Axis Machine has many LEDS connected to it, you can interact with each of them very easily:
+### Handling sleep and awake
+
+The launcher can put the machine to sleep and wake it up later. Your game receives an event in both cases, which is a good opportunity to pause music and animations:
 
 ```js
-Axis.ledManager.leds[0].setColor("rgb(255, 0, 0)");
+Axis.addEventListener("sleep", () => pause());
+Axis.addEventListener("awake", () => unpause());
+```
+
+These events only fire on the machine.
+
+### Mouse interaction
+
+If your game needs a pointer (for a WebGL picking scene or a plain HTML interface for instance), you can ask the launcher to move the system cursor with **joystick 1** and click with **button A** of group 1:
+
+```js
+Axis.enableMouseInteraction(10); // cursor speed factor
+
+// ...
+
+Axis.disableMouseInteraction();
+```
+
+These calls only do something on the machine. On your computer, just use your real mouse.
+
+### Handling LEDs
+
+The Axis machine has many LEDs connected to it. Beyond the button lights, there are two long strips on the left and right of the machine. Each one is exposed as a **group** you can color at once:
+
+```js
+Axis.ledManager.getLedGroupByName("left-strip").setColor("rgb(255, 0, 0)");
+Axis.ledManager.getLedGroupByName("right-strip").setColor("#0000ff");
+
+// Single LEDs, by name
+Axis.ledManager.getLedByName("button-a-1").setColor("red"); // same as Axis.buttonManager.getButton("a", 1).setLedColor("red")
+Axis.ledManager.getLedByName("button-home-0").setColor("white");
+
+// Or by index
 Axis.ledManager.leds[0].setColor("red");
-Axis.ledManager.leds[0].setColor("#ff0000");
+Axis.ledManager.ledGroups[0].leds[10].setColor("red"); // 11th LED of the left strip
 ```
 
-All the leds instances will be ordered by groups later on.
+Available LED names: `button-{key}-{id}` for the 10 controller buttons (`button-a-1`, `button-w-2`...), `button-home-0`, and the groups `left-strip` and `right-strip` (51 LEDs each).
 
-⚠️⚠️ Proper LED Managment is currently not working due to performances issues on the Arduino board. In the meantime, you can still start predefined led animations like this : 
-
-```js
-Axis.ipcRenderer.send('led:animation', 1); // Animation index from 0 to 3
-```
+⚠️ **The LED strips are currently disconnected from the machine** and their control is being rewritten on the firmware side. The API above is safe to call but has no visible effect for now. It will come back without any change on your side.
 
 ## API References
+
+Every class listed below with events extends the same `EventDispatcher`, so it exposes:
+
+`addEventListener(event, eventHandler)`
+
+`removeEventListener(event, eventHandler)`
+
+| Param        | Type                  | Description           |
+| ------------ | --------------------- | --------------------- |
+| event        | <code>String</code>   | Event name            |
+| eventHandler | <code>function</code> | The callback function |
+
+The same handler can only be registered once per event.
 
 ### Axis (singleton)
 
 #### Properties
 
-`ipcRenderer` : Object
+`ipcRenderer` : Electron IPC renderer object on the machine, `null` on your computer
 
 `joystickManager` : instance of JoystickManager class
 
@@ -475,25 +646,30 @@ Axis.ipcRenderer.send('led:animation', 1); // Animation index from 0 to 3
 
 `players` : Array of instances of Player class
 
-`leaderboard` : Instance of Leaderboard class
+`leaderboard` : instance of Leaderboard class, `null` until `createLeaderboard` is called
 
-`virtualKeyboard` : Instance of VirtualKeyboard class
+`virtualKeyboard` : instance of VirtualKeyboard class
 
-`ledManager` : Instance of LedManager class
+`ledManager` : instance of LedManager class
 
 #### Methods
 
-`Axis.registerKeys(keyboardKeys, key, id)` : Instance of Button class
+`Axis.registerKeys(keyboardKeys, key, id)` : instance of Button class
 
 | Param        | Type                                              | Description                                      |
 | ------------ | ------------------------------------------------- | ------------------------------------------------ |
 | keyboardKeys | <code>String</code> or <code>Array(String)</code> | Keyboard keys to map to the machine button       |
 | key          | <code>String</code>                               | The machine button key ("a", "x", "i", "s", "w") |
-| id           | <code>Int</code>                                  | The machine button id (1 or 2)                   |
+| id           | <code>Int</code>                                  | The machine button group id (1 or 2)             |
 
-`Axis.createPlayer(options)` : instance of Player class
+`Axis.registerGamepadEmulatorKeys(gamepadEmulator, gamepadButtonIndexes, key, id)` : instance of Button class
 
-`Axis.createLeaderboard(options)` : instance of Leaderboard class
+| Param                | Type                                        | Description                                      |
+| -------------------- | ------------------------------------------- | ------------------------------------------------ |
+| gamepadEmulator      | <code>GamepadEmulator</code>                | Instance of GamepadEmulator class                |
+| gamepadButtonIndexes | <code>Int</code> or <code>Array(Int)</code> | The gamepad button indexes                       |
+| key                  | <code>String</code>                         | The machine button key ("a", "x", "i", "s", "w") |
+| id                   | <code>Int</code>                            | The machine button group id (1 or 2)             |
 
 `Axis.createGamepadEmulator(index)` : instance of GamepadEmulator class
 
@@ -501,84 +677,285 @@ Axis.ipcRenderer.send('led:animation', 1); // Animation index from 0 to 3
 | ----- | ---------------- | ----------------- |
 | index | <code>Int</code> | The gamepad index |
 
-`Axis.registerGamepadEmulatorKeys(gamepadEmulator, gamepadButtonIndexes, key, id)` : Instance of Button class
+`Axis.createPlayer(options)` : instance of Player class
 
-| Param                | Type                                        | Description                                      |
-| -------------------- | ------------------------------------------- | ------------------------------------------------ |
-| gamepadEmulator      | <code>GamepadEmulator</code> instance       | Instance of GamepadEmulator class                |
-| gamepadButtonIndexes | <code>Int</code> or <code>Array(Int)</code> | The gamepad buttons indexes                      |
-| key                  | <code>String</code>                         | The machine button key ("a", "x", "i", "s", "w") |
-| id                   | <code>String</code>                         | The machine button id (1 or 2)                   |
+| Param             | Type                                                  | Description                                |
+| ----------------- | ----------------------------------------------------- | ------------------------------------------ |
+| options.id        | <code>Any</code>                                      | Identifier of your choice                  |
+| options.joysticks | <code>Joystick</code> or <code>Array(Joystick)</code> | Joysticks assigned to the player, optional |
+| options.buttons   | <code>Array(Button)</code>                            | Buttons assigned to the player, optional   |
 
-`Axis.addEventListener(event, eventHandler)` : null
+`Axis.createLeaderboard(options)` : instance of Leaderboard class (always the same instance)
 
-| Param        | Type                  | Description           |
-| ------------ | --------------------- | --------------------- |
-| event        | <code>String</code>   | Event name            |
-| eventHandler | <code>function</code> | The callback function |
+| Param      | Type                | Description                                        |
+| ---------- | ------------------- | -------------------------------------------------- |
+| options.id | <code>String</code> | The id received when uploading the game to the hub |
 
-`Axis.removeEventListener(event, eventHandler)` : null
+`Axis.enableMouseInteraction(speed)` : undefined
 
-| Param        | Type                  | Description           |
-| ------------ | --------------------- | --------------------- |
-| event        | <code>String</code>   | Event name            |
-| eventHandler | <code>function</code> | The callback function |
+| Param | Type                | Description                            |
+| ----- | ------------------- | -------------------------------------- |
+| speed | <code>Number</code> | Cursor speed factor                    |
+
+`Axis.disableMouseInteraction()` : undefined
+
+`Axis.addEventListener(event, eventHandler)` : undefined
+
+`Axis.removeEventListener(event, eventHandler)` : undefined
 
 #### Events
 
-`keydown`
-
-`keyup`
-
-`joystick:move`
-
-`joystick:quickmove`
-
-`exit:attempted`
-
-`exit:canceled`
-
-`exit:completed`
+| Event                | Payload                       | Description                                             |
+| -------------------- | ----------------------------- | ------------------------------------------------------- |
+| `keydown`            | see [Button events](#button-events) | Any machine button pressed                        |
+| `keyup`              | see [Button events](#button-events) | Any machine button released                       |
+| `joystick:move`      | `{ id, position: { x, y } }`  | Any joystick position update                            |
+| `joystick:quickmove` | `{ id, direction }`           | Any joystick pushed to a limit, repeats while held      |
+| `exit:attempted`     | none                          | Home pressed, exit overlay shown                        |
+| `exit:canceled`      | none                          | Exit overlay canceled                                   |
+| `exit:completed`     | none                          | Exit confirmed, the launcher is about to close the game |
+| `sleep`              | none                          | The machine goes to sleep (machine only)                |
+| `awake`              | none                          | The machine wakes up (machine only)                     |
 
 ### JoystickManager
 
-_Coming soon_
+#### Properties
+
+`joystick1` : instance of Joystick class
+
+`joystick2` : instance of Joystick class
 
 ### Joystick
 
-_Coming soon_
+#### Properties
+
+`id` : Int, `1` or `2` (read only)
+
+`position` : `{ x, y }`, last normalized position (read only)
+
+`deadzone` : Number, default `0.2`
+
+`threshold` : Number, default `0.1`
+
+`inputIntervalMax` : Number in seconds, default `0.2`
+
+`inputIntervalMin` : Number in seconds, default `0.1`
+
+#### Methods
+
+`joystick.setGamepadEmulatorJoystick(gamepadEmulator, joystickIndex)` : undefined
+
+| Param           | Type                         | Description                                           |
+| --------------- | ---------------------------- | ----------------------------------------------------- |
+| gamepadEmulator | <code>GamepadEmulator</code> | Instance of GamepadEmulator class                     |
+| joystickIndex   | <code>Int</code>             | `0` for the left stick, `1` for the right stick       |
+
+#### Events
+
+`joystick:move` : `{ id, position: { x, y } }`
+
+`joystick:quickmove` : `{ id, direction }`
 
 ### ButtonManager
 
-_Coming soon_
+#### Properties
+
+`buttons` : Array of the 10 Button instances
+
+`buttonHome` : instance of Button class for the Home button (`key: "home"`, `id: 0`)
+
+#### Methods
+
+`buttonManager.getButton(key, id)` : instance of Button class, or `undefined`
+
+| Param | Type                | Description                                      |
+| ----- | ------------------- | ------------------------------------------------ |
+| key   | <code>String</code> | The machine button key ("a", "x", "i", "s", "w") |
+| id    | <code>Int</code>    | The machine button group id (1 or 2)             |
+
+`buttonManager.getButtonsById(id)` : Array of Button instances
+
+| Param | Type             | Description                          |
+| ----- | ---------------- | ------------------------------------ |
+| id    | <code>Int</code> | The machine button group id (1 or 2) |
+
+`buttonManager.getButtonsByKeyboardKey(keyboardKey)` : Array of Button instances
+
+| Param       | Type                | Description                     |
+| ----------- | ------------------- | ------------------------------- |
+| keyboardKey | <code>String</code> | A keyboard key, e.g. `"q"`      |
+
+`buttonManager.registerKeys(keyboardKeys, key, id)` : same as `Axis.registerKeys`
+
+`buttonManager.registerGamepadEmulatorKeys(gamepadEmulator, gamepadButtonIndexes, key, id)` : same as `Axis.registerGamepadEmulatorKeys`
+
+#### Events
+
+`home:keydown` : none, Home button pressed (machine only)
+
+`home:keyup` : none, Home button released (machine only)
 
 ### Button
 
-_Coming soon_
+#### Properties
+
+`key` : String (read only)
+
+`id` : Int (read only)
+
+`keyboardKeys` : Array(String), keyboard keys mapped to this button
+
+`gamepadEmulatorKeys` : Array(Int), gamepad button indexes mapped to this button
+
+`led` : instance of Led class
+
+#### Methods
+
+`button.setLedColor(color)` : undefined
+
+| Param | Type                | Description                                      |
+| ----- | ------------------- | ------------------------------------------------ |
+| color | <code>String</code> | Any CSS color string (`"red"`, `"#ff0000"`, `"rgb(255, 0, 0)"`) |
+
+#### Events
+
+`keydown`, `keyup` : see [Button events](#button-events)
 
 ### PlayerManager
 
-_Coming soon_
+#### Properties
+
+`players` : Array of Player instances
+
+#### Methods
+
+`playerManager.createPlayer(options)` : same as `Axis.createPlayer`
+
+`playerManager.destroyPlayer(player)` : undefined, removes the player and its listeners
+
+`playerManager.getPlayerById(id)` : instance of Player class, or `undefined`
+
+`playerManager.destroy()` : undefined, destroys every player
 
 ### Player
 
-_Coming soon_
+#### Properties
+
+`id` : the id given at creation (read only)
+
+`joysticks` : Array of Joystick instances, can be reassigned with a Joystick or an array of Joysticks
+
+`buttons` : Array of Button instances, can be reassigned
+
+#### Methods
+
+`player.destroy()` : undefined, stops listening to its inputs
+
+#### Events
+
+`keydown`, `keyup`, `joystick:move`, `joystick:quickmove` : same payloads as on the Axis singleton, limited to the player's own inputs
 
 ### Leaderboard
 
-_Coming soon_
+#### Properties
+
+`id` : String (read only)
+
+#### Methods
+
+`leaderboard.postScore(score)` : Promise, resolves when saved, rejects if the score is invalid or could not be saved
+
+| Param             | Type                | Description                                     |
+| ----------------- | ------------------- | ----------------------------------------------- |
+| score.username    | <code>String</code> | Required, must not be empty                     |
+| score.value       | <code>Number</code> | Required, rounded to 2 decimals, used for sorting |
+| score.valueString | <code>String</code> | Optional, displayed instead of `value`          |
+
+`leaderboard.getScores()` : Promise resolving to an Array of scores sorted by `value`, highest first
 
 ### VirtualKeyboard
 
-_Coming soon_
+#### Properties
+
+`isOpen` : Boolean (read only)
+
+#### Methods
+
+`virtualKeyboard.open()` : undefined, clears the input and shows the keyboard
+
+`virtualKeyboard.close()` : undefined
+
+`virtualKeyboard.getInput()` : String, the current typed text
+
+#### Events
+
+`input` : String, the current typed text, fires on every change
+
+`keypress` : String, the key that was pressed (`"a"`, `"{bksp}"`, `"{space}"`, `"{enter}"`...)
+
+`validate` : fires when the user presses the validate key
 
 ### GamepadEmulator
 
-_Coming soon_
+#### Methods
+
+`gamepadEmulator.update()` : undefined, reads the gamepad state, call it every frame
+
+`gamepadEmulator.isConnected()` : Boolean
+
+#### Events
+
+`gamepad:keydown` : Int, gamepad button index
+
+`gamepad:keyup` : Int, gamepad button index
+
+`gamepad:joystick:move` : `{ index, position: { x, y } }`, raw gamepad axes
 
 ### LedManager
 
-_Coming soon_
+#### Properties
+
+`leds` : Array of Led instances (the 11 button LEDs)
+
+`ledGroups` : Array of LedGroup instances (`left-strip`, `right-strip`)
+
+#### Methods
+
+`ledManager.getLedByName(name)` : instance of Led class, or `undefined`
+
+`ledManager.getLedGroupByName(name)` : instance of LedGroup class, or `undefined`
+
+### Led
+
+#### Properties
+
+`name` : String, `strip` : Int, `index` : Int (read only)
+
+#### Methods
+
+`led.setColor(color)` : undefined
+
+### LedGroup
+
+#### Properties
+
+`name` : String, `strip` : Int, `indexStart` : Int, `indexEnd` : Int, `leds` : Array of Led instances (read only)
+
+#### Methods
+
+`ledGroup.setColor(color)` : undefined, sets every LED of the group
+
+### Named exports
+
+Besides the default `Axis` export, the package exposes two helpers:
+
+```js
+import { normalizeJoystickSignal, getGamepadList } from "axis-api";
+```
+
+`normalizeJoystickSignal(position, deadzone)` : converts a raw machine joystick position into the `-1..1` range used by the API. You should not need it in a game.
+
+`getGamepadList()` : Promise resolving to `navigator.getGamepads()` once the first gamepad is connected. Useful to find the index to pass to `createGamepadEmulator`.
 
 ## Development
 
@@ -588,17 +965,23 @@ _Coming soon_
 # install dependencies
 npm install
 
-# serve with hot reload at localhost:3003
+# serve the demo with hot reload at localhost:3003
 npm run dev
 ```
 
+The demo (`demo/`) doubles as a joystick and button debugger.
+
 ### Build
 
-No need to build manually, pushing to main triggers a build via Github Action to create the bundle file.
+Pushing to `main` triggers a GitHub Action that runs the build and commits `build/bundle.js`. You can also build locally with `npm run build` and commit the bundle together with your source changes.
 
-### Electron Trouble shooting
+### Compatibility rule
 
-In main Make sure context isolation is set to false :
+Dozens of shipped games embed old builds of this library and will never be rebuilt. **New features must be additive**: never change what existing code receives (event names, payload shapes, the joystick normalization range). The joystick input range in `src/utils/normalizeJoystickSignal.js` is a wire format produced on purpose by the launcher, not a hardware description, and must not be "fixed".
+
+### Running inside your own Electron shell
+
+The Axis launcher already does this for you on the machine. If you want to reproduce the machine setup in your own Electron app, make sure context isolation is disabled in the main process:
 
 ```js
 // main.js
@@ -613,7 +996,7 @@ const win = new BrowserWindow({
 });
 ```
 
-In preload.js on DOMContentLoaded event you can access the Game Axis Instance in the window and set the ipc renderer like this :
+Then in `preload.js`, on `DOMContentLoaded`, hand the IPC renderer to the Axis instance exposed on `window`:
 
 ```js
 // preload.js
@@ -623,6 +1006,8 @@ window.addEventListener("DOMContentLoaded", () => {
     window.__axis__.set_ipc_renderer(ipcRenderer);
 });
 ```
+
+The launcher expects `window.__axis__` on every page, so make sure Axis API is imported before the page finishes loading.
 
 ## Authors
 
