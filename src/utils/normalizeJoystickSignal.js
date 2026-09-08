@@ -1,13 +1,19 @@
 import map from './map';
 
-// Since firmware V6 the board calibrates the sticks itself and always sends
-// 0..1023 with the rest position at 512, so no per-stick range is needed here.
-// (The old Nano firmware sent raw ADC values, which required per-stick
-// constants: Ultra Stick 360 was X 18..840, Y 36..867.)
-const MIN_INPUT_SIGNAL_X = 0;
-const MAX_INPUT_SIGNAL_X = 1023;
-const MIN_INPUT_SIGNAL_Y = 0;
-const MAX_INPUT_SIGNAL_Y = 1023;
+// Basic Joystick
+// const MIN_INPUT_SIGNAL_X = 0;
+// const MAX_INPUT_SIGNAL_X = 1023;
+// const MIN_INPUT_SIGNAL_Y = 0;
+// const MAX_INPUT_SIGNAL_Y = 1023;
+
+// const DIRECTION_X = 1;
+// const DIRECTION_Y = -1;
+
+// Ultra Stick 360
+const MIN_INPUT_SIGNAL_X = 18;
+const MAX_INPUT_SIGNAL_X = 840;
+const MIN_INPUT_SIGNAL_Y = 36;
+const MAX_INPUT_SIGNAL_Y = 867;
 
 const DIRECTION_X = 1;
 const DIRECTION_Y = -1;
