@@ -6,6 +6,7 @@ import LedManager from './managers/LedManager';
 import JoystickManager from './managers/JoystickManager';
 import ButtonManager from './managers/ButtonManager';
 import PlayerManager from './managers/PlayerManager';
+import AlternativeControllerManager from './managers/AlternativeControllerManager';
 
 // Modules
 import Leaderboard from './modules/Leaderboard';
@@ -30,6 +31,7 @@ class Axis extends EventDispatcher {
         this._joystickManager = this._createJoystickManager();
         this._buttonManager = this._createButtonManager();
         this._playerManager = this._createPlayerManager();
+        this._alternativeControllerManager = this._createAlternativeControllerManager();
 
         this._virtualKeyboard = this._createVirtualKeyboard();
         this._exitOverlay = this._createExitOverlay();
@@ -84,6 +86,14 @@ class Axis extends EventDispatcher {
         return this._ledManager;
     }
 
+    get alternativeControllerManager() {
+        return this._alternativeControllerManager;
+    }
+
+    get alternativeControllers() {
+        return this._alternativeControllerManager.controllers;
+    }
+
     /**
      * Public
      */
@@ -115,6 +125,10 @@ class Axis extends EventDispatcher {
         return this._createLeaderboard(options);
     }
 
+    getAlternativeController(name) {
+        return this._alternativeControllerManager.getController(name);
+    }
+
     createGamepadEmulator(index) {
         const gamepadEmulator = new GamepadEmulator(index);
         this._gamepadEmulators.push(gamepadEmulator);
@@ -136,6 +150,7 @@ class Axis extends EventDispatcher {
         this._buttonManager.ipcRenderer = this._ipcRenderer;
         this._joystickManager.ipcRenderer = this._ipcRenderer;
         this._ledManager.ipcRenderer = this._ipcRenderer;
+        this._alternativeControllerManager.ipcRenderer = this._ipcRenderer;
         if (this._leaderboard) this._leaderboard.ipcRenderer = this._ipcRenderer;
 
         this._setupIpcRendererEventListeners();
@@ -164,6 +179,11 @@ class Axis extends EventDispatcher {
             buttonManager: this._buttonManager,
         });
         return playerManager;
+    }
+
+    _createAlternativeControllerManager() {
+        const alternativeControllerManager = new AlternativeControllerManager();
+        return alternativeControllerManager;
     }
 
     _createLeaderboard(options) {
@@ -208,6 +228,10 @@ class Axis extends EventDispatcher {
         this._joystickMoveHandler = this._joystickMoveHandler.bind(this);
         this._joystickQuickMoveHandler = this._joystickQuickMoveHandler.bind(this);
 
+        this._alternativeConnectedHandler = this._alternativeConnectedHandler.bind(this);
+        this._alternativeDisconnectedHandler = this._alternativeDisconnectedHandler.bind(this);
+        this._alternativeMessageHandler = this._alternativeMessageHandler.bind(this);
+
         this._exitAttemptHandler = this._exitAttemptHandler.bind(this);
         this._exitCanceledHandler = this._exitCanceledHandler.bind(this);
         this._exitCompletedHandler = this._exitCompletedHandler.bind(this);
@@ -230,6 +254,10 @@ class Axis extends EventDispatcher {
 
         this._joystickManager.joystick1.addEventListener('joystick:quickmove', this._joystickQuickMoveHandler);
         this._joystickManager.joystick2.addEventListener('joystick:quickmove', this._joystickQuickMoveHandler);
+
+        this._alternativeControllerManager.addEventListener('alternative:connected', this._alternativeConnectedHandler);
+        this._alternativeControllerManager.addEventListener('alternative:disconnected', this._alternativeDisconnectedHandler);
+        this._alternativeControllerManager.addEventListener('alternative:message', this._alternativeMessageHandler);
 
         this._exitOverlay.addEventListener('exit:attempted', this._exitAttemptHandler);
         this._exitOverlay.addEventListener('exit:canceled', this._exitCanceledHandler);
@@ -258,6 +286,18 @@ class Axis extends EventDispatcher {
 
     _joystickQuickMoveHandler(e) {
         this.dispatchEvent('joystick:quickmove', e);
+    }
+
+    _alternativeConnectedHandler(e) {
+        this.dispatchEvent('alternative:connected', e);
+    }
+
+    _alternativeDisconnectedHandler(e) {
+        this.dispatchEvent('alternative:disconnected', e);
+    }
+
+    _alternativeMessageHandler(e) {
+        this.dispatchEvent('alternative:message', e);
     }
 
     _exitAttemptHandler() {
