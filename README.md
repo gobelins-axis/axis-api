@@ -612,7 +612,7 @@ Axis.ledManager.ledGroups[0].leds[10].setColor("red"); // 11th LED of the left s
 
 Available LED names: `button-{key}-{id}` for the 10 controller buttons (`button-a-1`, `button-w-2`...), `button-home-0`, and the groups `left-strip` and `right-strip` (51 LEDs each).
 
-⚠️ **The LED strips are currently disconnected from the machine** and their control is being rewritten on the firmware side. The API above is safe to call but has no visible effect for now. It will come back without any change on your side.
+⚠️ **Hardware issue** The LEDs from the first player buttons are currently broken (a-1, x-1, i-1, s-1, w-1). Calling the API is safe but no light will be visible for now.
 
 ### Alternative controllers
 
