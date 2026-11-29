@@ -1109,4 +1109,4 @@ The launcher expects `window.__axis__` on every page, so make sure Axis API is i
 
 [@LPGeneret](https://twitter.com/LPGeneret)
 [@sergebocancea](https://twitter.com/sergebocancea)
-[@leochocolat](https://twitter.com/leochocolat)
+[@leochocolat](https://twitter.com/leomouraire)
