@@ -14,6 +14,10 @@ import EventDispatcher from '../utils/EventDispatcher';
  * Message fields are free-form: whatever the board sends after
  * `type:alternative__` arrives as an object of strings, e.g.
  * `type:alternative__key:fire__state:keydown` -> `{ key: 'fire', state: 'keydown' }`.
+ *
+ * The other way, `send(fields)` writes `type:command__<fields>` to the board
+ * (through the launcher, IPC `alternative:send`), e.g.
+ * `send({ message: 'hello world' })` -> `type:command__message:hello world`.
  */
 export default class AlternativeController extends EventDispatcher {
     constructor(options = {}) {
@@ -21,6 +25,8 @@ export default class AlternativeController extends EventDispatcher {
 
         // Props
         this._name = options.name;
+        // Set by the manager: (controller, data) => boolean, hands data to the launcher.
+        this._sender = options.sender || null;
 
         // Setup
         this._slot = null;
@@ -50,6 +56,23 @@ export default class AlternativeController extends EventDispatcher {
 
     /**
      * Public
+     */
+    // Sends `fields` to the board as one `type:command__key:value...` line.
+    // Values must be strings, finite numbers or booleans; keys and values
+    // cannot contain line breaks or `__`, keys cannot contain `:` (the
+    // launcher drops such fields). Dispatches `send` { name, slot, data }
+    // whenever the controller is connected, so an emulated board can listen on
+    // a computer. Returns true when the command was handed to the launcher.
+    send(fields = {}) {
+        if (!this._isConnected) return false;
+
+        const data = normalizeFields(fields);
+        this.dispatchEvent('send', { name: this._name, slot: this._slot, data });
+        return this._sender ? this._sender(this, data) : false;
+    }
+
+    /**
+     * Public
      * Called by the manager; also usable to emulate a controller on a computer.
      */
     connectHandler(slot = null) {
@@ -69,4 +92,19 @@ export default class AlternativeController extends EventDispatcher {
         this._data = data;
         this.dispatchEvent('message', { name: this._name, slot: this._slot, data });
     }
+}
+
+// Plain object of strings: IPC needs cloneable data, and the line format only
+// carries strings anyway. Unsupported values are dropped with a warning.
+function normalizeFields(fields) {
+    const data = {};
+    Object.keys(fields || {}).forEach((key) => {
+        const value = fields[key];
+        if (typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))) {
+            data[key] = String(value);
+        } else {
+            console.warn(`[axis-api] AlternativeController.send: field "${key}" dropped (strings, finite numbers or booleans only)`);
+        }
+    });
+    return data;
 }

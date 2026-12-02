@@ -13,10 +13,12 @@ import EventDispatcher from '../utils/EventDispatcher';
  *   alternative:disconnected  { slot, name, path }
  *   alternative:message       { slot, name, data }
  *   alternative:list          invoke -> [{ slot, name, state, ... }]
+ * IPC sent to the launcher:
+ *   alternative:send          { slot, name, data }  written to that board as `type:command__<data>`
  *
  * Controllers are keyed by name, so `getController(name)` can be called
  * before the board is plugged in. Older launchers never send these messages:
- * controllers then simply stay disconnected.
+ * controllers then simply stay disconnected (and ignore `alternative:send`).
  */
 export default class AlternativeControllerManager extends EventDispatcher {
     constructor(options = {}) {
@@ -55,12 +57,17 @@ export default class AlternativeControllerManager extends EventDispatcher {
     /**
      * Public
      */
+    // Same as getController(name).send(fields).
+    send(name, fields = {}) {
+        return this.getController(name).send(fields);
+    }
+
     // Always returns an instance; it is created (disconnected) if the board has
     // not shown up yet.
     getController(name) {
         let controller = this._controllers.get(name);
         if (!controller) {
-            controller = new AlternativeController({ name });
+            controller = new AlternativeController({ name, sender: this._sendToLauncher });
             this._controllers.set(name, controller);
             this._addControllerEventListeners(controller);
         }
@@ -71,6 +78,8 @@ export default class AlternativeControllerManager extends EventDispatcher {
      * Private
      */
     _bindAll() {
+        this._sendToLauncher = this._sendToLauncher.bind(this);
+
         // Controller events, re-dispatched on the manager
         this._controllerConnectedHandler = this._controllerConnectedHandler.bind(this);
         this._controllerDisconnectedHandler = this._controllerDisconnectedHandler.bind(this);
@@ -80,6 +89,14 @@ export default class AlternativeControllerManager extends EventDispatcher {
         this._machineConnectedHandler = this._machineConnectedHandler.bind(this);
         this._machineDisconnectedHandler = this._machineDisconnectedHandler.bind(this);
         this._machineMessageHandler = this._machineMessageHandler.bind(this);
+    }
+
+    // Called by a controller with plain data. The slot picks the board on the
+    // launcher side; the name guards against a slot reused by another board.
+    _sendToLauncher(controller, data) {
+        if (!this._ipcRenderer) return false;
+        this._ipcRenderer.send('alternative:send', { slot: controller.slot, name: controller.name, data });
+        return true;
     }
 
     _setupIpcRendererEventListeners() {

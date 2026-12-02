@@ -652,6 +652,29 @@ window.addEventListener("keydown", (e) => {
 });
 ```
 
+#### Sending commands to a controller
+
+A game can also talk to its controller, to start a motor, change a mode, show a score on a display... `send` takes an object of fields, the launcher writes it to the board as one `type:command__<fields>` line:
+
+```js
+const controller = Axis.getAlternativeController("my-controller");
+
+controller.send({ message: "hello world" });   // board receives "type:command__message:hello world"
+controller.send({ mode: "turbo", level: 3 });  // board receives "type:command__mode:turbo__level:3"
+```
+
+The command only reaches this controller's board: the launcher writes it to the board in the controller's `slot`, so with two boards you pick the receiver by getting the right controller (`getAlternativeController("left-pad").send(...)`, `getAlternativeController("right-pad").send(...)`).
+
+Like messages, fields are free-form: your game and your sketch agree on them. Values must be strings, numbers or booleans and arrive on the board as text. Keys and values cannot contain line breaks or `__`, keys cannot contain `:` and neither may start or end with `_`: such fields are dropped. Keep lines short (an Uno's serial buffer is 64 bytes) and avoid sending every frame, send on change instead.
+
+`send` returns `true` when the command was handed to the launcher, `false` when the controller is not connected (the command is then lost, not queued). See `scripts/AlternativeControllerReceiveMessage` in the [arduino repository](https://github.com/gobelins-axis/arduino) for a sketch that reads commands: it sends every `message` field back as `type:alternative__event:received__message:<text>`.
+
+On your computer there is no board to receive it, but the controller dispatches a `send` event you can listen to:
+
+```js
+controller.addEventListener("send", (e) => console.log("would send", e.data));
+```
+
 ## API References
 
 Every class listed below with events extends the same `EventDispatcher`, so it exposes:
@@ -1009,6 +1032,8 @@ The same handler can only be registered once per event.
 
 `alternativeControllerManager.getController(name)` : instance of AlternativeController class, created (disconnected) if the board has not shown up yet
 
+`alternativeControllerManager.send(name, fields)` : Boolean. Shortcut for `getController(name).send(fields)`.
+
 #### Events
 
 `alternative:connected` : `{ name, slot }`
@@ -1031,6 +1056,8 @@ The same handler can only be registered once per event.
 
 #### Methods
 
+`controller.send(fields)` : Boolean. Sends `fields` to the board as one `type:command__key:value...` line (see [Sending commands to a controller](#sending-commands-to-a-controller)). `true` when handed to the launcher, `false` when the controller is not connected or there is no launcher.
+
 `controller.connectHandler(slot)`, `controller.disconnectHandler()`, `controller.messageHandler(data)` : undefined. Called by the API on the machine; call them yourself to emulate a controller.
 
 #### Events
@@ -1040,6 +1067,8 @@ The same handler can only be registered once per event.
 `disconnected` : `{ name, slot }`
 
 `message` : `{ name, slot, data }`
+
+`send` : `{ name, slot, data }`, on every `send()` while connected, `data` as sent (strings)
 
 ### Named exports
 
